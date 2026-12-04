@@ -53,7 +53,40 @@ class Recharge {
     const records = this.db.prepare('SELECT * FROM recharge_records' + sql +
       ' ORDER BY created_at DESC, id DESC LIMIT ? OFFSET ?')
       .all(...params, limit, (page - 1) * limit).map(record => this.parse(record));
+    const duplicates = this.duplicatesOf(records);
+    for (const record of records) record.duplicate = duplicates.get(record.id) || null;
     return { records, total, page, pages: Math.ceil(total / limit), hasMore: page * limit < total };
+  }
+  // 同一账号的同一交易尾号，在首笔核款后仍可再次提交；标记出来供 GM 交付前核对。
+  duplicatesOf(records) {
+    const result = new Map();
+    if (!records.length) return result;
+    const keys = new Set(records.map(record =>
+      record.game_account.toUpperCase() + '\u0000' + record.transaction_id.toUpperCase()));
+    const groups = new Map();
+    const rows = this.db.prepare('SELECT id, upper(game_account) AS account, upper(transaction_id) AS suffix, status' +
+      " FROM recharge_records WHERE status != 'rejected'").all();
+    for (const row of rows) {
+      const key = row.account + '\u0000' + row.suffix;
+      if (!keys.has(key)) continue;
+      if (!groups.has(key)) groups.set(key, []);
+      groups.get(key).push(row);
+    }
+    for (const record of records) {
+      // 已拒绝的登记不提示重复；提示只针对仍可能被核款或已交付的记录。
+      if (record.status === 'rejected') continue;
+      const key = record.game_account.toUpperCase() + '\u0000' + record.transaction_id.toUpperCase();
+      const group = groups.get(key) || [];
+      if (group.length < 2) continue;
+      const others = group.filter(row => row.id !== record.id);
+      result.set(record.id, {
+        count: group.length,
+        ids: group.map(row => row.id),
+        deliveredBefore: others.some(row => row.status === 'delivered'),
+        pendingBefore: others.some(row => row.status === 'pending')
+      });
+    }
+    return result;
   }
   stats() {
     const row = this.db.prepare('SELECT COUNT(*) total,' +

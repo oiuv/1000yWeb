@@ -35,6 +35,28 @@ test('pending account and suffix identify duplicates despite changed fields or l
   assert.equal(db.prepare('SELECT COUNT(*) n FROM recharge_records').get().n, 3);
 });
 
+test('GM list marks repeated payment suffixes so review can spot a resubmission', t => {
+  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'yh-duplicate-flag-'));
+  const filename = path.join(directory, 'synthetic.db');
+  const db = openDatabase(filename);
+  t.after(() => { if (db.open) db.close(); fs.rmSync(directory, { recursive: true }); });
+  const insert = db.prepare('INSERT INTO recharge_records ' +
+    '(payment_time,transaction_id,amount,items,game_account,character_name,server,status) VALUES (?,?,?,?,?,?,?,?)');
+  insert.run('2026-11-15T12:52', '891782', 10, '["月卡"]', 'demo01', '甲', '炎黄新章', 'delivered');
+  insert.run('2026-11-15T13:04', '891782', 10, '["月卡"]', 'demo01', '乙', '炎黄新章', 'verified');
+  insert.run('2026-11-15T13:12', '891782', 10, '["月卡"]', 'demo01', '乙', '炎黄新章', 'rejected');
+  insert.run('2026-11-16T09:00', '111111', 10, '["月卡"]', 'demo01', '甲', '炎黄新章', 'pending');
+  const records = new Recharge(db).list({ limit: 20 }).records;
+  const byId = new Map(records.map(record => [record.id, record]));
+  assert.deepEqual(byId.get(1).duplicate.ids, [1, 2]);
+  assert.equal(byId.get(1).duplicate.count, 2);
+  assert.equal(byId.get(1).duplicate.deliveredBefore, false);
+  assert.equal(byId.get(2).duplicate.deliveredBefore, true);
+  // 被拒绝的登记不参与重复提醒，单独尾号也不标记。
+  assert.equal(byId.get(3).duplicate, null);
+  assert.equal(byId.get(4).duplicate, null);
+});
+
 test('only pending orders block the same suffix; different suffixes are always allowed', async t => {
   for (const status of ['pending', 'verified', 'delivered', 'rejected']) {
     await t.test(status, async t => {

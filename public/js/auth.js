@@ -171,7 +171,15 @@ export function renderTable(table, records, onOpen, admin = false) {
         const identity = el('small', 'recharge-identity');
         identity.append(el('span', '', record.character_name), serverBadge(record.server));
         content.append(identity);
-      } else if (secondary) content.append(el('small','',secondary));
+      } else if (secondary) {
+        content.append(el('small','',secondary));
+        if (admin && record.duplicate) {
+          const flag = el('span','dup-flag','重复尾号 ×' + record.duplicate.count);
+          flag.title = '同一账号同一交易尾号还有 #' + record.duplicate.ids.filter(id => id !== record.id).join('、#') +
+            (record.duplicate.deliveredBefore ? '，其中已有交付记录，核款前请先确认是否重复。' : '，请核对是否重复提交。');
+          content.append(flag);
+        }
+      }
       if (label === '备注') { content.title = record.remark || ''; content.classList.add('record-remark'); }
       cell.append(content); row.append(cell);
     }
@@ -191,13 +199,18 @@ export function recordDetails(container, record, admin = false) {
     ['状态',badge(record.status)], ['玩家备注',record.remark || '无']
   ];
   if (admin) fields.push(['登记来源',record.submitted_by ? '登录账号：' + record.submitted_by : '未登录登记'], ['登记 IP',record.ip_address || '未记录']);
+  if (admin && record.duplicate) {
+    fields.splice(6, 0, ['重复提交提醒','同一账号同一交易尾号共 ' + record.duplicate.count + ' 笔：#' +
+      record.duplicate.ids.join('、#') + (record.duplicate.deliveredBefore
+        ? '；其中已有交付记录，请先确认本次是否重复提交' : '；请核对是否重复提交')]);
+  }
   if (record.paid) {
     fields.push(['付费时长',record.paid.days+' 天'], ['时长到账',record.paid.state==='done' ? '已到账，重登游戏生效' : '待确认到账，请联系 GM']);
     if(record.paid.state==='done') fields.push(['原到期时间',record.paid.old_enddate || '首次开户'], ['充值后到期时间',record.paid.enddate]);
     else if(admin) fields.push(['充值处理提示',record.paid.error || '任务已保存，可重试确认到账']);
   }
   for (const [label,value] of fields) {
-    const dd=el('dd','record-remark');dd.append(value instanceof Node ? value : el('span','',value));
+    const dd=el('dd','record-remark');if(label==='重复提交提醒')dd.classList.add('dup-detail');dd.append(value instanceof Node ? value : el('span','',value));
     detail.append(el('dt','',label),dd);
   }
   container.append(detail,el('h3','section-gap','处理记录'));
