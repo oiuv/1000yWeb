@@ -154,6 +154,11 @@ export function renderTable(table, records, onOpen, admin = false) {
   }
   for (const record of records) {
     const row = el('tr');
+    if (admin && record.duplicate) {
+      row.classList.add('row-duplicate');
+      row.title = '同一账号同一交易尾号还有 #' + record.duplicate.ids.filter(id => id !== record.id).join('、#') +
+        (record.duplicate.deliveredBefore ? '，其中已有交付记录，核款前请先确认是否重复。' : '，请核对是否重复提交。');
+    }
     const cells = [
       ['登记编号', '#' + record.id],
       ['付款时间 / 尾号', timestamp(record.payment_time), record.transaction_id],
@@ -166,20 +171,14 @@ export function renderTable(table, records, onOpen, admin = false) {
     for (const [label, value, secondary] of cells) {
       const cell = el('td'), content = el('div','cell-value');
       cell.append(el('span','cell-label',label));
-      content.append(value instanceof Node ? value : el('span', label === '金额' ? 'money' : '', value));
+      const valueNode = value instanceof Node ? value : el('span', label === '金额' ? 'money' : '', value);
+      if (admin && record.duplicate && label === '登记编号') valueNode.classList.add('dup-order');
+      content.append(valueNode);
       if (admin && label === '账号 / 角色') {
         const identity = el('small', 'recharge-identity');
         identity.append(el('span', '', record.character_name), serverBadge(record.server));
         content.append(identity);
-      } else if (secondary) {
-        content.append(el('small','',secondary));
-        if (admin && record.duplicate) {
-          const flag = el('span','dup-flag','重复尾号 ×' + record.duplicate.count);
-          flag.title = '同一账号同一交易尾号还有 #' + record.duplicate.ids.filter(id => id !== record.id).join('、#') +
-            (record.duplicate.deliveredBefore ? '，其中已有交付记录，核款前请先确认是否重复。' : '，请核对是否重复提交。');
-          content.append(flag);
-        }
-      }
+      } else if (secondary) content.append(el('small','',secondary));
       if (label === '备注') { content.title = record.remark || ''; content.classList.add('record-remark'); }
       cell.append(content); row.append(cell);
     }

@@ -85,7 +85,9 @@ input[type="checkbox"],input[type="radio"] { width: 17px; height: 17px; accent-c
 .notice p:last-child { margin: 0; }
 .account-rights { margin: 0 0 14px; padding: 12px 16px; background: #fbf0e2; border-left: 4px solid var(--red); font-size: 13px; line-height: 1.7; color: #6b3529; }
 .account-rights strong { color: var(--red-dark); }
-.dup-flag { display: inline-block; margin-top: 2px; padding: 1px 7px; border-radius: 3px; background: #f4e0d9; color: #8b3b2c; font-size: 12px; font-weight: 600; }
+.dup-order { color: var(--red); font-weight: 700; }
+.record-table tr.row-duplicate > td { background: #fbf1ee; }
+.record-table tr.row-duplicate > td:first-child { box-shadow: inset 3px 0 0 var(--red); }
 .dup-detail { color: #8b3b2c; font-weight: 600; }
 .site-footer { border-top: 1px solid var(--line); color: var(--muted); font-size: 12px; }
 .footer-inner { max-width: 1180px; margin: auto; padding: 25px 28px; display: flex; justify-content: space-between; flex-wrap: wrap; gap: 12px; }
